@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚔️ 전설의 검 강화</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Noto+Sans+KR:wght@400;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #0a0a15 0%, #1a0a20 50%, #0f0a18 100%);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #physics-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .bg-effects {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bg-effects::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            top: -50%;
+            left: -50%;
+            background:
+                radial-gradient(ellipse at 30% 20%, rgba(255, 100, 50, 0.08) 0%, transparent 40%),
+                radial-gradient(ellipse at 70% 80%, rgba(100, 50, 255, 0.08) 0%, transparent 40%),
+                radial-gradient(ellipse at 50% 50%, rgba(255, 200, 50, 0.05) 0%, transparent 50%);
+            animation: bgMove 20s ease-in-out infinite;
+        }
+
+        @keyframes bgMove {
+
+            0%,
+            100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            25% {
+                transform: translate(2%, 2%) rotate(1deg);
+            }
+
+            50% {
+                transform: translate(-1%, 3%) rotate(-1deg);
+            }
+
+            75% {
+                transform: translate(-2%, -1%) rotate(0.5deg);
+            }
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: rgba(255, 200, 100, 0.6);
+            border-radius: 50%;
+            animation: float 8s infinite;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(100vh) scale(0);
+                opacity: 0;
+            }
+
+            10% {
+                opacity: 1;
+            }
+
+            90% {
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(-10vh) scale(1);
+                opacity: 0;
+            }
+        }
+
+        .game-container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Gold Display - Fixed at top */
+        .gold-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, rgba(20, 15, 30, 0.98) 0%, rgba(20, 15, 30, 0.9) 100%);
+            backdrop-filter: blur(10px);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            z-index: 100;
+            border-bottom: 2px solid rgba(255, 200, 50, 0.3);
+            box-shadow: 0 5px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .gold-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .gold-icon {
+            font-size: 1.8rem;
+        }
+
+        .gold-amount {
+            font-family: 'Cinzel', serif;
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+
+        .gold-label {
+            color: rgba(255, 200, 150, 0.6);
+            font-size: 0.8rem;
+            margin-left: 5px;
+        }
+
+        .game-panel {
+            margin-top: 80px;
+            background: linear-gradient(135deg, rgba(30, 20, 40, 0.95) 0%, rgba(50, 30, 60, 0.95) 100%);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 35px;
+            box-shadow:
+                0 0 80px rgba(255, 150, 50, 0.2),
+                0 0 150px rgba(255, 100, 50, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+            border: 2px solid rgba(255, 150, 50, 0.3);
+            position: relative;
+        }
+
+        .title {
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            font-size: 2rem;
+            font-weight: 900;
+            margin-bottom: 5px;
+            text-shadow:
+                0 0 10px rgba(255, 215, 0, 0.8),
+                0 0 20px rgba(255, 150, 0, 0.5);
+            letter-spacing: 3px;
+        }
+
+        .subtitle {
+            color: rgba(255, 200, 150, 0.7);
+            font-size: 0.8rem;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        /* Sword Display */
+        .sword-container {
+            position: relative;
+            height: 250px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sword-name {
+            font-family: 'Cinzel', serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            padding: 8px 20px;
+            border-radius: 25px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 200, 100, 0.3);
+            transition: all 0.5s ease;
+        }
+
+        .sword-name.common {
+            color: #a0a0a0;
+            border-color: #a0a0a0;
+        }
+
+        .sword-name.uncommon {
+            color: #4ade80;
+            border-color: #4ade80;
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+        }
+
+        .sword-name.rare {
+            color: #60a5fa;
+            border-color: #60a5fa;
+            text-shadow: 0 0 10px rgba(96, 165, 250, 0.5);
+        }
+
+        .sword-name.epic {
+            color: #a855f7;
+            border-color: #a855f7;
+            text-shadow: 0 0 15px rgba(168, 85, 247, 0.6);
+        }
+
+        .sword-name.legendary {
+            color: #fbbf24;
+            border-color: #fbbf24;
+            text-shadow: 0 0 15px rgba(251, 191, 36, 0.7);
+        }
+
+        .sword-name.mythic {
+            background: linear-gradient(90deg, #ff0080, #ff00ff, #00ffff, #ff0080);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientMove 2s linear infinite;
+            border-color: #ff00ff;
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.5);
+        }
+
+        @keyframes gradientMove {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            100% {
+                background-position: 100% 50%;
+            }
+        }
+
+        .level-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .level-label {
+            font-family: 'Cinzel', serif;
+            color: rgba(255, 200, 150, 0.7);
+            font-size: 0.75rem;
+            letter-spacing: 2px;
+        }
+
+        .level-value {
+            font-family: 'Cinzel', serif;
+            font-size: 2.5rem;
+            font-weight: 900;
+            background: linear-gradient(180deg, #ffd700, #ff8c00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 10px rgba(255, 150, 0, 0.5));
+        }
+
+        .level-value.max {
+            background: linear-gradient(180deg, #ff0080, #ff00ff, #00ffff);
+            animation: rainbow 2s linear infinite;
+        }
+
+        @keyframes rainbow {
+            0% {
+                filter: hue-rotate(0deg) drop-shadow(0 0 20px rgba(255, 0, 128, 0.8));
+            }
+
+            100% {
+                filter: hue-rotate(360deg) drop-shadow(0 0 20px rgba(255, 0, 128, 0.8));
+            }
+        }
+
+        .sword {
+            font-size: 8rem;
+            filter: drop-shadow(0 0 30px rgba(255, 200, 100, 0.5));
+            transition: all 0.5s ease;
+            animation: swordFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes swordFloat {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(-45deg);
+            }
+
+            50% {
+                transform: translateY(-10px) rotate(-45deg);
+            }
+        }
+
+        .sword.enhancing {
+            animation: swordShake 0.1s ease-in-out infinite;
+        }
+
+        @keyframes swordShake {
+
+            0%,
+            100% {
+                transform: translateX(0) rotate(-45deg);
+            }
+
+            25% {
+                transform: translateX(-5px) rotate(-47deg);
+            }
+
+            75% {
+                transform: translateX(5px) rotate(-43deg);
+            }
+        }
+
+        .sword.success {
+            animation: swordSuccess 0.8s ease-out;
+            filter: drop-shadow(0 0 50px rgba(100, 255, 150, 0.9));
+        }
+
+        @keyframes swordSuccess {
+            0% {
+                transform: scale(1) rotate(-45deg);
+            }
+
+            50% {
+                transform: scale(1.3) rotate(-45deg);
+            }
+
+            100% {
+                transform: scale(1) rotate(-45deg);
+            }
+        }
+
+        .sword.fail {
+            animation: swordFail 0.5s ease-out;
+            filter: drop-shadow(0 0 50px rgba(255, 50, 50, 0.9));
+        }
+
+        @keyframes swordFail {
+
+            0%,
+            100% {
+                transform: rotate(-45deg);
+            }
+
+            25% {
+                transform: rotate(-55deg);
+            }
+
+            75% {
+                transform: rotate(-35deg);
+            }
+        }
+
+        /* Price Display */
+        .price-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .price-box {
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 150, 50, 0.2);
+        }
+
+        .price-label {
+            color: rgba(255, 200, 150, 0.6);
+            font-size: 0.7rem;
+            margin-bottom: 5px;
+        }
+
+        .price-value {
+            font-family: 'Cinzel', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .price-value.cost {
+            color: #f87171;
+        }
+
+        .price-value.sell {
+            color: #4ade80;
+        }
+
+        /* Stats */
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 150, 50, 0.2);
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            color: rgba(255, 200, 150, 0.6);
+            font-size: 0.7rem;
+            margin-bottom: 3px;
+        }
+
+        .stat-value {
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        .stat-value.success-rate {
+            color: #4ade80;
+        }
+
+        .stat-value.attempts {
+            color: #60a5fa;
+        }
+
+        .stat-value.fails {
+            color: #f87171;
+        }
+
+        .stat-value.destructions {
+            color: #ff0080;
+            text-shadow: 0 0 10px rgba(255, 0, 128, 0.5);
+        }
+
+        /* Destroy Warning */
+        .destroy-warning {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            padding: 8px 12px;
+            background: rgba(255, 0, 80, 0.15);
+            border: 1px solid rgba(255, 0, 80, 0.5);
+            border-radius: 8px;
+            animation: destroyPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes destroyPulse {
+
+            0%,
+            100% {
+                border-color: rgba(255, 0, 80, 0.5);
+            }
+
+            50% {
+                border-color: rgba(255, 0, 80, 1);
+                box-shadow: 0 0 15px rgba(255, 0, 80, 0.5);
+            }
+        }
+
+        .destroy-label {
+            color: #ff4466;
+            font-size: 0.8rem;
+        }
+
+        .destroy-value {
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ff0080;
+            text-shadow: 0 0 10px rgba(255, 0, 128, 0.5);
+        }
+
+        /* Probability Display */
+        .probability-container {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 150, 50, 0.2);
+        }
+
+        .probability-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .probability-label {
+            color: rgba(255, 200, 150, 0.8);
+            font-size: 0.85rem;
+        }
+
+        .probability-value {
+            font-family: 'Cinzel', serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #4ade80;
+        }
+
+        .probability-value.low {
+            color: #fbbf24;
+        }
+
+        .probability-value.very-low {
+            color: #f87171;
+        }
+
+        .probability-value.ultra-low {
+            color: #ff0080;
+            text-shadow: 0 0 10px rgba(255, 0, 128, 0.5);
+        }
+
+        .probability-bar {
+            height: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .probability-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ade80, #22c55e);
+            border-radius: 5px;
+            transition: width 0.5s ease, background 0.5s ease;
+        }
+
+        .probability-fill.low {
+            background: linear-gradient(90deg, #fbbf24, #f59e0b);
+        }
+
+        .probability-fill.very-low {
+            background: linear-gradient(90deg, #f87171, #ef4444);
+        }
+
+        .probability-fill.ultra-low {
+            background: linear-gradient(90deg, #ff0080, #ff00ff);
+        }
+
+        /* Result Message */
+        .result-message {
+            font-family: 'Cinzel', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            min-height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .result-message.success {
+            color: #4ade80;
+            text-shadow: 0 0 30px rgba(74, 222, 128, 0.8);
+        }
+
+        .result-message.fail {
+            color: #f87171;
+            text-shadow: 0 0 30px rgba(248, 113, 113, 0.8);
+        }
+
+        .result-message.no-gold {
+            color: #fbbf24;
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.6);
+        }
+
+        .result-message.max-level {
+            background: linear-gradient(90deg, #ff0080, #ff00ff, #00ffff, #ff0080);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradientMove 2s linear infinite;
+        }
+
+        /* Buttons */
+        .buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .buttons-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .enhance-btn,
+        .enhance-10-btn {
+            padding: 15px 25px;
+            font-family: 'Cinzel', serif;
+            font-size: 1rem;
+            border: none;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .enhance-btn {
+            background: linear-gradient(135deg, #ff8c00 0%, #ff6600 50%, #cc5200 100%);
+            box-shadow: 0 8px 25px rgba(255, 100, 0, 0.4);
+        }
+
+        .enhance-10-btn {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%);
+            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.4);
+        }
+
+        .enhance-btn:hover,
+        .enhance-10-btn:hover {
+            transform: translateY(-3px);
+        }
+
+        .enhance-btn:hover {
+            box-shadow: 0 12px 35px rgba(255, 100, 0, 0.5);
+        }
+
+        .enhance-10-btn:hover {
+            box-shadow: 0 12px 35px rgba(139, 92, 246, 0.5);
+        }
+
+        .enhance-btn:disabled,
+        .enhance-10-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .sell-btn {
+            padding: 15px 30px;
+            font-family: 'Cinzel', serif;
+            font-size: 0.9rem;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 50%, #15803d 100%);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 700;
+            box-shadow: 0 8px 25px rgba(34, 197, 94, 0.3);
+        }
+
+        .sell-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(34, 197, 94, 0.5);
+        }
+
+        .reset-btn {
+            padding: 15px 30px;
+            font-family: 'Cinzel', serif;
+            font-size: 0.85rem;
+            border: 2px solid rgba(255, 150, 50, 0.5);
+            border-radius: 12px;
+            background: transparent;
+            color: rgba(255, 200, 150, 0.8);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 700;
+        }
+
+        .reset-btn:hover {
+            background: rgba(255, 150, 50, 0.1);
+            border-color: rgba(255, 150, 50, 0.8);
+            color: #ffd700;
+        }
+
+        /* History */
+        .history {
+            margin-top: 15px;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 150, 50, 0.15);
+        }
+
+        .history-title {
+            color: rgba(255, 200, 150, 0.5);
+            font-size: 0.7rem;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+        }
+
+        .history-items {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            flex-wrap: wrap;
+            max-height: 60px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            padding: 3px 8px;
+            border-radius: 15px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .history-item.success {
+            background: rgba(74, 222, 128, 0.2);
+            border: 1px solid #4ade80;
+            color: #4ade80;
+        }
+
+        .history-item.fail {
+            background: rgba(248, 113, 113, 0.2);
+            border: 1px solid #f87171;
+            color: #f87171;
+        }
+
+        /* Auto enhance progress */
+        .auto-progress {
+            display: none;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(139, 92, 246, 0.2);
+            border-radius: 10px;
+            border: 1px solid rgba(139, 92, 246, 0.5);
+        }
+
+        .auto-progress.show {
+            display: block;
+        }
+
+        .auto-progress-text {
+            color: #a78bfa;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+        }
+
+        .auto-progress-bar {
+            height: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .auto-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            padding: 15px 30px;
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 200;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.gold-gain {
+            border: 2px solid #4ade80;
+            color: #4ade80;
+        }
+
+        .toast.gold-loss {
+            border: 2px solid #f87171;
+            color: #f87171;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-effects"></div>
+    <div class="particles" id="particles"></div>
+    <canvas id="physics-canvas"></canvas>
+
+    <!-- Gold Bar -->
+    <div class="gold-bar">
+        <div class="gold-display">
+            <span class="gold-icon">💰</span>
+            <span class="gold-amount" id="goldAmount">10,000</span>
+            <span class="gold-label">GOLD</span>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <div class="game-container">
+        <div class="game-panel">
+            <h1 class="title">⚔️ 검 강화</h1>
+            <p class="subtitle">전설의 검을 강화하세요</p>
+
+            <div class="sword-container">
+                <div class="sword-name common" id="swordName">낡은 검</div>
+                <div class="level-display">
+                    <span class="level-label">LEVEL</span>
+                    <span class="level-value" id="levelValue">+0</span>
+                </div>
+                <div class="sword" id="sword">🗡️</div>
+            </div>
+
+            <div class="price-container">
+                <div class="price-box">
+                    <div class="price-label">강화 비용</div>
+                    <div class="price-value cost">
+                        <span>💰</span>
+                        <span id="enhanceCost">100</span>
+                    </div>
+                </div>
+                <div class="price-box">
+                    <div class="price-label">판매 가격</div>
+                    <div class="price-value sell">
+                        <span>💰</span>
+                        <span id="sellPrice">50</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-container">
+                <div class="stat-item">
+                    <div class="stat-label">시도</div>
+                    <div class="stat-value attempts" id="attempts">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">성공</div>
+                    <div class="stat-value success-rate" id="successes">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">실패</div>
+                    <div class="stat-value fails" id="fails">0</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">💀 파괴</div>
+                    <div class="stat-value destructions" id="destructions">0</div>
+                </div>
+            </div>
+
+            <div class="probability-container">
+                <div class="probability-header">
+                    <span class="probability-label">성공 확률</span>
+                    <span class="probability-value" id="probabilityValue">95%</span>
+                </div>
+                <div class="probability-bar">
+                    <div class="probability-fill" id="probabilityFill" style="width: 95%"></div>
+                </div>
+                <div class="destroy-warning" id="destroyWarning" style="display: none;">
+                    <span class="destroy-label">💀 파괴 확률</span>
+                    <span class="destroy-value" id="destroyValue">0%</span>
+                </div>
+            </div>
+
+            <div class="auto-progress" id="autoProgress">
+                <div class="auto-progress-text" id="autoProgressText">10연속 강화 중... (0/10)</div>
+                <div class="auto-progress-bar">
+                    <div class="auto-progress-fill" id="autoProgressFill" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="result-message" id="result">강화를 시작하세요!</div>
+
+            <div class="buttons">
+                <button class="enhance-btn" id="enhanceBtn">🔥 강화</button>
+                <button class="enhance-10-btn" id="enhance10Btn">⚡ 10연속</button>
+            </div>
+            <div class="buttons-row">
+                <button class="sell-btn" id="sellBtn">💰 검 판매</button>
+                <button class="reset-btn" id="resetBtn">↺ 새 검</button>
+            </div>
+
+            <div class="history">
+                <div class="history-title">강화 기록</div>
+                <div class="history-items" id="historyItems"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================== Matter.js Physics Setup ==================
+        const { Engine, Render, World, Bodies, Body, Runner, Composite } = Matter;
+
+        const engine = Engine.create({ gravity: { x: 0, y: 1.5 } });
+
+        const canvas = document.getElementById('physics-canvas');
+        const render = Render.create({
+            canvas: canvas,
+            engine: engine,
+            options: {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                wireframes: false,
+                background: 'transparent',
+                pixelRatio: window.devicePixelRatio
+            }
+        });
+
+        const runner = Runner.create();
+        Runner.run(runner, engine);
+        Render.run(render);
+
+        window.addEventListener('resize', () => {
+            render.canvas.width = window.innerWidth;
+            render.canvas.height = window.innerHeight;
+            render.options.width = window.innerWidth;
+            render.options.height = window.innerHeight;
+        });
+
+        const ground = Bodies.rectangle(
+            window.innerWidth / 2, window.innerHeight + 100,
+            window.innerWidth * 2, 200,
+            { isStatic: true, render: { visible: false } }
+        );
+        World.add(engine.world, ground);
+
+        setInterval(() => {
+            const bodies = Composite.allBodies(engine.world);
+            bodies.forEach(body => {
+                if (!body.isStatic && body.position.y > window.innerHeight + 200) {
+                    World.remove(engine.world, body);
+                }
+            });
+        }, 1000);
+
+        // ================== Particle Effects ==================
+        const colors = {
+            success: ['#4ade80', '#22c55e', '#86efac', '#bbf7d0', '#ffd700'],
+            fail: ['#f87171', '#ef4444', '#fca5a5', '#dc2626', '#991b1b'],
+            legendary: ['#ff0080', '#ff00ff', '#00ffff', '#ffd700', '#ff6600'],
+            gold: ['#ffd700', '#ffec8b', '#f0e68c', '#ffc125', '#daa520']
+        };
+
+        function createParticle(x, y, color, size = null) {
+            const particleSize = size || Math.random() * 12 + 6;
+            const particle = Bodies.circle(x, y, particleSize / 2, {
+                restitution: 0.7,
+                friction: 0.1,
+                render: { fillStyle: color, strokeStyle: color, lineWidth: 0 }
+            });
+            return particle;
+        }
+
+        function createExplosion(x, y, type, count = 50) {
+            const particleColors = colors[type] || colors.success;
+            const particles = [];
+
+            for (let i = 0; i < count; i++) {
+                const color = particleColors[Math.floor(Math.random() * particleColors.length)];
+                const particle = createParticle(x, y, color);
+
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+                const force = 0.015 + Math.random() * 0.025;
+
+                Body.setVelocity(particle, {
+                    x: Math.cos(angle) * force * 600,
+                    y: Math.sin(angle) * force * 600 - 15
+                });
+
+                Body.setAngularVelocity(particle, (Math.random() - 0.5) * 0.3);
+                particles.push(particle);
+            }
+
+            World.add(engine.world, particles);
+
+            setTimeout(() => {
+                particles.forEach(p => {
+                    if (engine.world.bodies.includes(p)) {
+                        World.remove(engine.world, p);
+                    }
+                });
+            }, 4000);
+        }
+
+        function createFireworks(count = 5) {
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    const x = Math.random() * window.innerWidth * 0.6 + window.innerWidth * 0.2;
+                    const y = Math.random() * window.innerHeight * 0.4 + 100;
+                    createExplosion(x, y, 'legendary', 30);
+                }, i * 200);
+            }
+        }
+
+        // Background Particles
+        function createBackgroundParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 8 + 's';
+                particle.style.animationDuration = (Math.random() * 4 + 6) + 's';
+                container.appendChild(particle);
+            }
+        }
+        createBackgroundParticles();
+
+        // ================== Sword Names by Level ==================
+        const swordNames = {
+            0: { name: '낡은 검', grade: 'common' },
+            1: { name: '연마된 검', grade: 'common' },
+            2: { name: '단단한 검', grade: 'common' },
+            3: { name: '강철검', grade: 'common' },
+            4: { name: '정제된 강철검', grade: 'common' },
+            5: { name: '빛나는 검', grade: 'uncommon' },
+            6: { name: '기사의 검', grade: 'uncommon' },
+            7: { name: '정예 기사검', grade: 'uncommon' },
+            8: { name: '수호자의 검', grade: 'uncommon' },
+            9: { name: '영웅의 검', grade: 'uncommon' },
+            10: { name: '왕국의 검', grade: 'rare' },
+            11: { name: '제국의 검', grade: 'rare' },
+            12: { name: '성검', grade: 'rare' },
+            13: { name: '축복받은 성검', grade: 'rare' },
+            14: { name: '대천사의 검', grade: 'rare' },
+            15: { name: '용사의 검', grade: 'epic' },
+            16: { name: '드래곤 슬레이어', grade: 'epic' },
+            17: { name: '마왕의 검', grade: 'epic' },
+            18: { name: '파멸의 검', grade: 'epic' },
+            19: { name: '심연의 검', grade: 'epic' },
+            20: { name: '전설의 검', grade: 'legendary' },
+            21: { name: '신의 검', grade: 'legendary' },
+            22: { name: '창세의 검', grade: 'legendary' },
+            23: { name: '세계수의 검', grade: 'legendary' },
+            24: { name: '천상의 검', grade: 'legendary' },
+            25: { name: '차원의 검', grade: 'legendary' },
+            26: { name: '시공의 검', grade: 'legendary' },
+            27: { name: '운명의 검', grade: 'legendary' },
+            28: { name: '우주의 검', grade: 'legendary' },
+            29: { name: '창조주의 검', grade: 'legendary' },
+            30: { name: '신화의 검', grade: 'mythic' },
+            31: { name: '불멸의 검', grade: 'mythic' },
+            32: { name: '영원의 검', grade: 'mythic' },
+            33: { name: '무한의 검', grade: 'mythic' },
+            34: { name: '절대자의 검', grade: 'mythic' },
+            35: { name: '초월자의 검', grade: 'mythic' },
+            36: { name: '세계의 의지', grade: 'mythic' },
+            37: { name: '존재의 끝', grade: 'mythic' },
+            38: { name: '차원을 끊는 검', grade: 'mythic' },
+            39: { name: '진리의 검', grade: 'mythic' },
+            40: { name: '∞ 엑스칼리버 ∞', grade: 'mythic' }
+        };
+
+        // ================== Enhancement System ==================
+        const MAX_LEVEL = 40;
+
+        function getSuccessRate(level) {
+            if (level >= MAX_LEVEL) return 0;
+            const rates = {
+                0: 95, 1: 90, 2: 85, 3: 80, 4: 75,
+                5: 70, 6: 65, 7: 60, 8: 55, 9: 50,
+                10: 45, 11: 40, 12: 35, 13: 30, 14: 25,
+                15: 22, 16: 19, 17: 16, 18: 14, 19: 12,
+                20: 10, 21: 8.5, 22: 7, 23: 5.8, 24: 4.8,
+                25: 4, 26: 3.3, 27: 2.7, 28: 2.2, 29: 1.8,
+                30: 1.5, 31: 1.2, 32: 1, 33: 0.8, 34: 0.65,
+                35: 0.5, 36: 0.38, 37: 0.28, 38: 0.2, 39: 0.13
+            };
+            return rates[level] || 0.13;
+        }
+
+        function getEnhanceCost(level) {
+            // Balanced cost - slower exponential growth
+            const baseCost = 100;
+            if (level < 10) return Math.floor(baseCost + level * 50);
+            if (level < 20) return Math.floor(500 + (level - 10) * 150);
+            if (level < 30) return Math.floor(2000 + (level - 20) * 500);
+            return Math.floor(7000 + (level - 30) * 1500);
+        }
+
+        function getSellPrice(level) {
+            // Sell price gives profit margin - reward for high enhancement
+            if (level === 0) return 50;
+            // Base value increases significantly with level tiers
+            const tierMultipliers = {
+                common: 100,      // 0-4
+                uncommon: 300,    // 5-9
+                rare: 800,        // 10-14
+                epic: 2500,       // 15-19
+                legendary: 8000,  // 20-29
+                mythic: 30000     // 30-40
+            };
+            let baseValue = 50;
+            if (level >= 30) baseValue = tierMultipliers.mythic * (level - 29);
+            else if (level >= 20) baseValue = tierMultipliers.legendary * (level - 19);
+            else if (level >= 15) baseValue = tierMultipliers.epic * (level - 14);
+            else if (level >= 10) baseValue = tierMultipliers.rare * (level - 9);
+            else if (level >= 5) baseValue = tierMultipliers.uncommon * (level - 4);
+            else baseValue = tierMultipliers.common * level + 50;
+            return Math.floor(baseValue);
+        }
+
+        function getDestroyRate(level) {
+            // Destruction starts at +15, increases with level
+            if (level < 15) return 0;
+            const destroyRates = {
+                15: 1, 16: 1.5, 17: 2, 18: 2.5, 19: 3,
+                20: 4, 21: 5, 22: 6, 23: 7, 24: 8,
+                25: 10, 26: 12, 27: 14, 28: 16, 29: 18,
+                30: 20, 31: 22, 32: 24, 33: 26, 34: 28,
+                35: 30, 36: 32, 37: 34, 38: 36, 39: 38
+            };
+            return destroyRates[level] || 0;
+        }
+
+        // Game State
+        const state = {
+            level: 0,
+            gold: 10000,
+            attempts: 0,
+            successes: 0,
+            fails: 0,
+            destructions: 0,
+            history: [],
+            isEnhancing: false,
+            isAutoEnhancing: false
+        };
+
+        // DOM Elements
+        const goldAmountEl = document.getElementById('goldAmount');
+        const swordNameEl = document.getElementById('swordName');
+        const levelValueEl = document.getElementById('levelValue');
+        const swordEl = document.getElementById('sword');
+        const enhanceCostEl = document.getElementById('enhanceCost');
+        const sellPriceEl = document.getElementById('sellPrice');
+        const attemptsEl = document.getElementById('attempts');
+        const successesEl = document.getElementById('successes');
+        const failsEl = document.getElementById('fails');
+        const probabilityValueEl = document.getElementById('probabilityValue');
+        const probabilityFillEl = document.getElementById('probabilityFill');
+        const resultEl = document.getElementById('result');
+        const historyItemsEl = document.getElementById('historyItems');
+        const enhanceBtn = document.getElementById('enhanceBtn');
+        const enhance10Btn = document.getElementById('enhance10Btn');
+        const sellBtn = document.getElementById('sellBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const autoProgressEl = document.getElementById('autoProgress');
+        const autoProgressTextEl = document.getElementById('autoProgressText');
+        const autoProgressFillEl = document.getElementById('autoProgressFill');
+        const toastEl = document.getElementById('toast');
+        const destructionsEl = document.getElementById('destructions');
+        const destroyWarningEl = document.getElementById('destroyWarning');
+        const destroyValueEl = document.getElementById('destroyValue');
+
+        // Toast notification
+        function showToast(message, type) {
+            toastEl.textContent = message;
+            toastEl.className = `toast show ${type}`;
+            setTimeout(() => {
+                toastEl.className = 'toast';
+            }, 2000);
+        }
+
+        // Format number with commas
+        function formatNumber(num) {
+            return num.toLocaleString();
+        }
+
+        // Update UI
+        function updateUI() {
+            const rate = getSuccessRate(state.level);
+            const cost = getEnhanceCost(state.level);
+            const sellPrice = getSellPrice(state.level);
+            const swordInfo = swordNames[state.level] || swordNames[40];
+
+            // Gold
+            goldAmountEl.textContent = formatNumber(state.gold);
+
+            // Sword name
+            swordNameEl.textContent = swordInfo.name;
+            swordNameEl.className = `sword-name ${swordInfo.grade}`;
+
+            // Level
+            levelValueEl.textContent = `+${state.level}`;
+            levelValueEl.classList.toggle('max', state.level >= MAX_LEVEL);
+
+            // Prices
+            enhanceCostEl.textContent = formatNumber(cost);
+            sellPriceEl.textContent = formatNumber(sellPrice);
+
+            // Stats
+            attemptsEl.textContent = state.attempts;
+            successesEl.textContent = state.successes;
+            failsEl.textContent = state.fails;
+            destructionsEl.textContent = state.destructions;
+
+            // Destroy rate display
+            const destroyRate = getDestroyRate(state.level);
+            if (destroyRate > 0 && state.level < MAX_LEVEL) {
+                destroyWarningEl.style.display = 'flex';
+                destroyValueEl.textContent = `${destroyRate}%`;
+            } else {
+                destroyWarningEl.style.display = 'none';
+            }
+
+            // Probability
+            if (state.level >= MAX_LEVEL) {
+                probabilityValueEl.textContent = 'MAX';
+                probabilityValueEl.className = 'probability-value';
+                probabilityFillEl.style.width = '100%';
+                probabilityFillEl.className = 'probability-fill ultra-low';
+            } else {
+                probabilityValueEl.textContent = rate >= 1 ? `${rate}%` : `${rate.toFixed(2)}%`;
+                probabilityFillEl.style.width = `${Math.max(rate, 1)}%`;
+
+                if (rate >= 30) {
+                    probabilityValueEl.className = 'probability-value';
+                    probabilityFillEl.className = 'probability-fill';
+                } else if (rate >= 10) {
+                    probabilityValueEl.className = 'probability-value low';
+                    probabilityFillEl.className = 'probability-fill low';
+                } else if (rate >= 1) {
+                    probabilityValueEl.className = 'probability-value very-low';
+                    probabilityFillEl.className = 'probability-fill very-low';
+                } else {
+                    probabilityValueEl.className = 'probability-value ultra-low';
+                    probabilityFillEl.className = 'probability-fill ultra-low';
+                }
+            }
+
+            // Button states
+            const canEnhance = state.gold >= cost && state.level < MAX_LEVEL && !state.isEnhancing && !state.isAutoEnhancing;
+            enhanceBtn.disabled = !canEnhance;
+            enhance10Btn.disabled = !canEnhance;
+
+            updateSwordGlow();
+        }
+
+        function updateSwordGlow() {
+            let glow = '0 0 30px rgba(255, 200, 100, 0.5)';
+
+            if (state.level >= 35) {
+                glow = '0 0 60px rgba(255, 0, 128, 0.8), 0 0 100px rgba(255, 0, 255, 0.5)';
+            } else if (state.level >= 30) {
+                glow = '0 0 50px rgba(255, 50, 100, 0.7)';
+            } else if (state.level >= 25) {
+                glow = '0 0 50px rgba(255, 100, 50, 0.7)';
+            } else if (state.level >= 20) {
+                glow = '0 0 45px rgba(255, 150, 50, 0.7)';
+            } else if (state.level >= 15) {
+                glow = '0 0 40px rgba(168, 85, 247, 0.6)';
+            } else if (state.level >= 10) {
+                glow = '0 0 35px rgba(96, 165, 250, 0.6)';
+            } else if (state.level >= 5) {
+                glow = '0 0 30px rgba(74, 222, 128, 0.5)';
+            }
+
+            swordEl.style.filter = `drop-shadow(${glow})`;
+        }
+
+        function updateHistory(success) {
+            state.history.push({ level: state.level, success });
+            if (state.history.length > 20) state.history.shift();
+
+            historyItemsEl.innerHTML = state.history.map(h =>
+                `<div class="history-item ${h.success ? 'success' : 'fail'}">
+                    +${h.level}${h.success ? '✓' : '✗'}
+                </div>`
+            ).join('');
+        }
+
+        // Enhancement (returns promise for async)
+        function enhance() {
+            return new Promise((resolve) => {
+                if (state.isEnhancing || state.level >= MAX_LEVEL) {
+                    resolve(false);
+                    return;
+                }
+
+                const cost = getEnhanceCost(state.level);
+                if (state.gold < cost) {
+                    resultEl.textContent = '💸 골드가 부족합니다!';
+                    resultEl.className = 'result-message no-gold';
+                    resolve(false);
+                    return;
+                }
+
+                state.isEnhancing = true;
+                state.gold -= cost;
+                state.attempts++;
+
+                const rate = getSuccessRate(state.level);
+                const success = Math.random() * 100 < rate;
+
+                // Animation
+                swordEl.classList.add('enhancing');
+                resultEl.textContent = '강화 중...';
+                resultEl.className = 'result-message';
+                updateUI();
+
+                setTimeout(() => {
+                    swordEl.classList.remove('enhancing');
+
+                    const swordRect = swordEl.getBoundingClientRect();
+                    const centerX = swordRect.left + swordRect.width / 2;
+                    const centerY = swordRect.top + swordRect.height / 2;
+
+                    if (success) {
+                        state.level++;
+                        state.successes++;
+
+                        swordEl.classList.add('success');
+                        setTimeout(() => swordEl.classList.remove('success'), 800);
+
+                        if (state.level >= MAX_LEVEL) {
+                            resultEl.textContent = `🎊 +${MAX_LEVEL} 달성! 엑스칼리버 완성!`;
+                            resultEl.className = 'result-message max-level';
+                            createFireworks(8);
+                            createExplosion(centerX, centerY, 'legendary', 100);
+                        } else if (state.level >= 35) {
+                            resultEl.textContent = `✨ +${state.level} 성공! 신화급!`;
+                            resultEl.className = 'result-message success';
+                            createFireworks(3);
+                        } else if (state.level >= 25) {
+                            resultEl.textContent = `⚡ +${state.level} 성공! 전설급!`;
+                            resultEl.className = 'result-message success';
+                            createExplosion(centerX, centerY, 'success', 60);
+                        } else {
+                            resultEl.textContent = `✨ +${state.level} 강화 성공!`;
+                            resultEl.className = 'result-message success';
+                            createExplosion(centerX, centerY, 'success', 40);
+                        }
+
+                        updateHistory(true);
+                    } else {
+                        state.fails++;
+
+                        // Check for destruction (only on +15 and above)
+                        const destroyRate = getDestroyRate(state.level);
+                        const isDestroyed = destroyRate > 0 && Math.random() * 100 < destroyRate;
+
+                        if (isDestroyed) {
+                            // Sword is destroyed!
+                            state.destructions++;
+                            const destroyedLevel = state.level;
+                            state.level = 0;
+                            state.history = [];
+
+                            swordEl.classList.add('fail');
+                            setTimeout(() => swordEl.classList.remove('fail'), 500);
+
+                            resultEl.textContent = `� +${destroyedLevel} 검이 파괴되었습니다!`;
+                            resultEl.className = 'result-message fail';
+
+                            // Big destruction explosion
+                            createExplosion(centerX, centerY, 'fail', 80);
+                            showToast(`💀 +${destroyedLevel} 검 파괴!`, 'gold-loss');
+                            historyItemsEl.innerHTML = '';
+                        } else {
+                            swordEl.classList.add('fail');
+                            setTimeout(() => swordEl.classList.remove('fail'), 500);
+
+                            resultEl.textContent = `�💔 +${state.level + 1} 강화 실패...`;
+                            resultEl.className = 'result-message fail';
+
+                            createExplosion(centerX, centerY, 'fail', 25);
+                            updateHistory(false);
+                        }
+                    }
+
+                    updateUI();
+                    state.isEnhancing = false;
+                    resolve(success);
+                }, 400);
+            });
+        }
+
+        // 10 consecutive enhancements
+        async function enhance10() {
+            if (state.isAutoEnhancing || state.isEnhancing || state.level >= MAX_LEVEL) return;
+
+            state.isAutoEnhancing = true;
+            autoProgressEl.classList.add('show');
+            enhanceBtn.disabled = true;
+            enhance10Btn.disabled = true;
+
+            let count = 0;
+            const maxCount = 10;
+
+            for (let i = 0; i < maxCount; i++) {
+                if (state.level >= MAX_LEVEL) break;
+
+                const cost = getEnhanceCost(state.level);
+                if (state.gold < cost) {
+                    showToast('골드 부족으로 강화 중단!', 'gold-loss');
+                    break;
+                }
+
+                count = i + 1;
+                autoProgressTextEl.textContent = `10연속 강화 중... (${count}/${maxCount})`;
+                autoProgressFillEl.style.width = `${(count / maxCount) * 100}%`;
+
+                await enhance();
+                await new Promise(r => setTimeout(r, 300));
+            }
+
+            autoProgressEl.classList.remove('show');
+            state.isAutoEnhancing = false;
+            updateUI();
+        }
+
+        // Sell sword
+        function sellSword() {
+            const sellPrice = getSellPrice(state.level);
+            state.gold += sellPrice;
+
+            const swordRect = swordEl.getBoundingClientRect();
+            createExplosion(
+                swordRect.left + swordRect.width / 2,
+                swordRect.top + swordRect.height / 2,
+                'gold', 40
+            );
+
+            showToast(`+${formatNumber(sellPrice)} 골드 획득!`, 'gold-gain');
+
+            // Reset sword
+            state.level = 0;
+            state.history = [];
+            historyItemsEl.innerHTML = '';
+            resultEl.textContent = '검을 판매했습니다. 새 검으로 시작!';
+            resultEl.className = 'result-message';
+
+            updateUI();
+        }
+
+        // Reset (new sword without gold reward)
+        function reset() {
+            state.level = 0;
+            state.attempts = 0;
+            state.successes = 0;
+            state.fails = 0;
+            state.history = [];
+
+            resultEl.textContent = '새 검으로 시작합니다!';
+            resultEl.className = 'result-message';
+            historyItemsEl.innerHTML = '';
+
+            updateUI();
+        }
+
+        // Event Listeners
+        enhanceBtn.addEventListener('click', enhance);
+        enhance10Btn.addEventListener('click', enhance10);
+        sellBtn.addEventListener('click', sellSword);
+        resetBtn.addEventListener('click', reset);
+
+        // Keyboard support
+        document.addEventListener('keydown', (e) => {
+            if (state.isEnhancing || state.isAutoEnhancing) return;
+
+            if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                enhance();
+            } else if (e.key === 't' || e.key === 'T') {
+                enhance10();
+            } else if (e.key === 's' || e.key === 'S') {
+                sellSword();
+            } else if (e.key === 'r' || e.key === 'R') {
+                reset();
+            }
+        });
+
+        // Initialize
+        updateUI();
+    </script>
+</body>
+
+</html>
